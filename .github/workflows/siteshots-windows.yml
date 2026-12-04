@@ -1,0 +1,61 @@
+name: Website-Bilder (Windows 11)
+
+# Nimmt die Bilder für mert.win/sys unter Windows im Stil Windows 11 auf (Qt-Stil windows11, Fenster nicht auf dem
+# Bildschirm) und legt sie als WebP unter website-updates/img-windows/ auf dem Branch ab. Baut und veröffentlicht nichts.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["systemlook"]
+    paths: ["src/main.cpp", "src/look.cpp", ".github/workflows/siteshots-windows.yml"]
+
+permissions:
+  contents: write
+
+env:
+  QT_VERSION: '6.8.3'
+
+concurrency:
+  group: siteshots-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_64
+          cache: true
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR"
+          cmake --build build
+      - name: Selbsttest und Bilder
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath build/Sysline.exe -ArgumentList '--selftest','selftest' -Wait -PassThru -NoNewWindow
+          Get-Content selftest/selftest.txt | Select-String 'look:|FAIL'
+          $p = Start-Process -FilePath build/Sysline.exe -ArgumentList '--siteshots','shots' -Wait -PassThru -NoNewWindow
+          pip install pillow
+      - name: Bilder committen
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/img"
+          python -c "import os; from PIL import Image; [Image.open(os.path.join('shots', n)).convert('RGB').save(os.path.join(os.environ['RUNNER_TEMP'], 'img', n[:-4] + '.webp'), 'WEBP', quality=86, method=6) for n in os.listdir('shots') if n.endswith('.png')]"
+          grep -E "look:|FAIL" selftest/selftest.txt > "$RUNNER_TEMP/img/look.txt" || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            git fetch -q origin "$GITHUB_REF_NAME" && git reset -q --hard FETCH_HEAD
+            rm -rf website-updates/img-windows && mkdir -p website-updates/img-windows
+            cp "$RUNNER_TEMP"/img/* website-updates/img-windows/
+            git add -A website-updates/img-windows
+            git diff --cached --quiet || git commit -q -m "Website-Bilder (Windows 11) neu aufgenommen"
+            git push origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            sleep 5
+          done
+          exit 1
