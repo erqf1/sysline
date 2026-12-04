@@ -161,7 +161,7 @@ static int siteShots(const QString& dir) {
                 win.grab().save(QString("%1/%2-%3-%4.png").arg(dir, qstrcmp(l, "fluent") ? "gnome" : "windows11", pg == PageOverview ? "overview" : "settings", lang));
             }
         }
-        app.config().look = "classic";
+        app.config().look = "auto";
         app.changed();
         win.rebuild();
         win.fillDemoHistory();
