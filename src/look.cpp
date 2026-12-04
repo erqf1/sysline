@@ -1,4 +1,8 @@
 #include "look.h"
+#include <QApplication>
+#include <QPalette>
+#include <QStyle>
+#include <QStyleFactory>
 
 #include <QAbstractSpinBox>
 #include <QApplication>
@@ -27,6 +31,137 @@ static bool g_acryl = false;
 void setAcrylLook(bool on) { g_acryl = on; }
 bool acrylLook() { return g_acryl; }
 
+// ---------------------------------------------------------------- Stil wie das System (Windows 11 / GNOME)
+static Skin g_skin = Skin::Classic;
+Skin skinFor(const QString& look) {
+    if (look == "fluent") return Skin::Fluent;
+    if (look == "adwaita") return Skin::Adwaita;
+    if (look == "classic" || look == "standard") return Skin::Classic;
+#if defined(Q_OS_WIN)
+    return Skin::Fluent;
+#elif defined(Q_OS_LINUX)
+    return Skin::Adwaita;
+#else
+    return Skin::Classic;
+#endif
+}
+void setSkin(Skin s) { g_skin = s; }
+Skin skin() { return g_skin; }
+
+// Akzent lesbar machen: im Hellen abdunkeln, im Dunkeln aufhellen (wie Windows mit Akzent hell/dunkel)
+static QColor readableAccent(QColor c, bool dark) {
+    auto lum = [](const QColor& x) { return (0.2126 * x.red() + 0.7152 * x.green() + 0.0722 * x.blue()) / 255.0; };
+    for (int i = 0; i < 12; ++i) {
+        const double l = lum(c);
+        if (dark ? l >= 0.62 : l <= 0.42) break;
+        const int to = dark ? 255 : 0;
+        c = QColor(c.red() + (to - c.red()) / 10, c.green() + (to - c.green()) / 10, c.blue() + (to - c.blue()) / 10);
+    }
+    return c;
+}
+
+// Farben wie in Windows 11 (Mica-Grau, Karten etwas heller) und wie in libadwaita (Fenster, Karten, Seitenleiste)
+static bool skinPalette(Palette& p, bool dark) {
+    if (g_skin == Skin::Fluent) {
+        if (dark) {
+            p.bg = "#202020"; p.panel = "#2b2b2b"; p.panel2 = "#2d2d2d"; p.border = "#3a3a3a";
+            p.text = "#ffffff"; p.muted = "#c5c5c5"; p.hover = "#383838";
+        } else {
+            p.bg = "#f3f3f3"; p.panel = "#fbfbfb"; p.panel2 = "#fdfdfd"; p.border = "#e5e5e5";
+            p.text = "#1b1b1b"; p.muted = "#5d5d5d"; p.hover = "#eaeaea";
+        }
+    } else if (g_skin == Skin::Adwaita) {
+        if (dark) {
+            p.bg = "#222226"; p.panel = "#2e2e32"; p.panel2 = "#3a3a3e"; p.border = "#3c3c40";
+            p.text = "#ffffff"; p.muted = "#b6b6b9"; p.hover = "#444448";
+        } else {
+            p.bg = "#fafafb"; p.panel = "#ffffff"; p.panel2 = "#e8e8ea"; p.border = "#dcdcdf";
+            p.text = "#2e2e33"; p.muted = "#6c6c71"; p.hover = "#dedee1";
+        }
+    } else {
+        return false;
+    }
+    p.accent = readableAccent(p.accent, dark);
+    p.accentText = (0.2126 * p.accent.red() + 0.7152 * p.accent.green() + 0.0722 * p.accent.blue()) / 255.0 > 0.62 ? QColor("#15161c") : QColor("#ffffff");
+    return true;
+}
+
+// Zusätzliche Farben der System-Stile (Menüs, kräftige Linie, Seitenleiste, Auswahl)
+static QString skinExtras(QString s, const Palette& p) {
+    const bool dark = p.bg.lightness() < 128;
+    const bool fl = g_skin == Skin::Fluent;
+    s.replace("@popup@", fl ? (dark ? "#2c2c2c" : "#f9f9f9") : (dark ? "#36363a" : "#ffffff"));
+    s.replace("@strong@", fl ? (dark ? "#9a9a9a" : "#868686") : (dark ? "#6f6f73" : "#a4a4a8"));
+    s.replace("@side@", fl ? "transparent" : (dark ? "#2e2e32" : "#ebebed"));
+    s.replace("@sel@", dark ? "#4a4a4e" : "#d6d6d9");
+    s.replace("@thumb@", dark ? "#454545" : "#ffffff");
+    return s;
+}
+
+static QString g_origStyle;
+static QPalette g_origPalette;
+static QString g_curStyle;
+static bool g_styled = false;  // wurde Qt-Stil oder Palette schon geändert?
+static void captureOriginal() {
+    if (!g_origStyle.isEmpty()) return;
+    g_origStyle = qApp->style()->name();
+    if (g_origStyle.isEmpty()) g_origStyle = qApp->style()->objectName();
+    if (g_origStyle.isEmpty()) g_origStyle = "fusion";
+    g_origPalette = qApp->palette();
+    g_curStyle = g_origStyle;
+}
+QString originalStyleName() {
+    captureOriginal();
+    return g_origStyle;
+}
+QString currentStyleName() {
+    captureOriginal();
+    return g_curStyle;
+}
+void applyAppStyle(const Palette& p) {
+    captureOriginal();
+    QString want = g_origStyle;
+    if (g_skin == Skin::Fluent) {
+        const QStringList keys = QStyleFactory::keys();
+        want = keys.contains("windows11", Qt::CaseInsensitive) ? "windows11" : keys.contains("windowsvista", Qt::CaseInsensitive) ? "windowsvista" : "Fusion";
+    } else if (g_skin == Skin::Adwaita) {
+        want = "Fusion";
+    }
+    if (g_skin == Skin::Classic && !g_styled) return;  // nie umgestellt: alles bleibt exakt wie bisher
+    if (g_curStyle.compare(want, Qt::CaseInsensitive) != 0) {
+        if (QStyle* st = QStyleFactory::create(want)) {
+            qApp->setStyle(st);
+            g_curStyle = want.toLower();
+        }
+    }
+    if (g_skin == Skin::Classic) {
+        qApp->setPalette(g_origPalette);
+    } else {
+        QPalette pal = qApp->style()->standardPalette();
+        pal.setColor(QPalette::Window, p.bg);
+        pal.setColor(QPalette::WindowText, p.text);
+        pal.setColor(QPalette::Base, p.panel);
+        pal.setColor(QPalette::AlternateBase, p.panel2);
+        pal.setColor(QPalette::Text, p.text);
+        pal.setColor(QPalette::Button, p.panel2);
+        pal.setColor(QPalette::ButtonText, p.text);
+        pal.setColor(QPalette::ToolTipBase, p.panel);
+        pal.setColor(QPalette::ToolTipText, p.text);
+        pal.setColor(QPalette::PlaceholderText, p.muted);
+        pal.setColor(QPalette::Highlight, p.accent);
+        pal.setColor(QPalette::HighlightedText, p.accentText);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+        pal.setColor(QPalette::Accent, p.accent);
+#endif
+        pal.setColor(QPalette::Mid, p.border);
+        pal.setColor(QPalette::Disabled, QPalette::Text, p.muted);
+        pal.setColor(QPalette::Disabled, QPalette::WindowText, p.muted);
+        pal.setColor(QPalette::Disabled, QPalette::ButtonText, p.muted);
+        qApp->setPalette(pal);
+    }
+    g_styled = true;
+}
+
 const QList<QColor>& accentChoices() {
     // Karmin ist die Sysline-Farbe. Bewusst ohne Orange (neben Grün wirkt das wie eine Ampel).
     static const QList<QColor> c = {QColor("#d61f45"), QColor("#ec4899"), QColor("#8b5cf6"), QColor("#3b82f6"),
@@ -37,6 +172,7 @@ const QList<QColor>& accentChoices() {
 Palette makePalette(const QString& accent, bool dark) {
     Palette p;
     p.accent = QColor(accent).isValid() ? QColor(accent) : QColor("#d61f45");
+    if (skinPalette(p, dark)) return p;  // Windows 11 / GNOME
     if (g_acryl) {  // Acryl: die Farben gelten für Deckendes wie Menüs, Flächen sind durchscheinend (kAcrylSheet)
         if (dark) {
             p.bg = "#1f2023"; p.panel = "#27282c"; p.panel2 = "#303136"; p.border = "#3f4046";
@@ -324,6 +460,150 @@ static QString toggleSheet(const Palette& p) {
         .arg(url("off"), url("on"), url("off-dis"), url("on-dis"));
 }
 
+// Windows 11 (Fluent): Segoe UI Variable, Radien 4/8, Karten mit Haarlinie, Akzent nur für die Hauptaktion
+static const char* kFluentSheet = R"(
+* { font-family: 'Segoe UI Variable Text','Segoe UI',sans-serif; font-size: 14px; color: @text@; }
+QWidget#root, QDialog, QMainWindow { background: @bg@; }
+QLabel { background: transparent; }
+QLabel#muted { color: @muted@; }
+QLabel#h1 { font-family: 'Segoe UI Variable Display','Segoe UI',sans-serif; font-size: 28px; font-weight: 600; }
+QLabel#h2 { font-family: 'Segoe UI Variable Display','Segoe UI',sans-serif; font-size: 20px; font-weight: 600; }
+QLabel#big { font-family: 'Segoe UI Variable Display','Segoe UI',sans-serif; font-size: 28px; font-weight: 600; color: @accent@; }
+QLabel#pill { background: @panel2@; border: 1px solid @border@; border-radius: 4px; padding: 4px 12px; }
+QFrame#card { background: @panel@; border: 1px solid @border@; border-radius: 8px; }
+QFrame#side { background: @side@; border: none; }
+QPushButton { background: @panel2@; border: 1px solid @border@; border-bottom-color: @strong@; border-radius: 4px; padding: 6px 12px; }
+QPushButton:hover { background: @hover@; }
+QPushButton:pressed { color: @muted@; }
+QPushButton:disabled { color: @muted@; }
+QPushButton#primary { background: @accent@; color: @acctext@; border: 1px solid @accent@; }
+QPushButton#primary:hover { background: @accent2@; }
+QPushButton#flat { background: transparent; border: none; color: @text@; padding: 6px 8px; border-radius: 4px; }
+QPushButton#flat:hover { background: @hover@; }
+QPushButton#hotkey { font-size: 20px; font-weight: 600; padding: 12px; border-radius: 4px; border: 1px solid @border@; border-bottom: 2px solid @strong@; background: @panel2@; }
+QPushButton#hotkey:hover { background: @hover@; }
+QPushButton#hotkey[recording="true"] { border-color: @accent@; color: @accent@; background: @panel@; }
+QPushButton#swatch { border-radius: 15px; min-width: 30px; max-width: 30px; min-height: 30px; max-height: 30px; padding: 0; border: 2px solid transparent; }
+QPushButton#swatch:checked { border: 3px solid @text@; }
+QPushButton#seg { border-radius: 4px; padding: 6px 14px; margin-right: 4px; }
+QPushButton#seg:checked { background: @accent@; color: @acctext@; border: 1px solid @accent@; }
+QPushButton#dashed { background: transparent; border: 1px dashed @strong@; border-radius: 8px; padding: 11px; color: @muted@; }
+QPushButton#dashed:hover { background: @hover@; color: @text@; }
+QComboBox, QLineEdit, QKeySequenceEdit { background: @panel2@; border: 1px solid @border@; border-bottom: 1px solid @strong@; border-radius: 4px; padding: 5px 10px; min-height: 20px; }
+QComboBox:hover, QLineEdit:hover { background: @hover@; }
+QComboBox:focus, QLineEdit:focus { border-bottom: 2px solid @accent@; }
+QComboBox::drop-down { border: none; width: 26px; }
+QComboBox QAbstractItemView { background: @popup@; border: 1px solid @border@; outline: 0; padding: 4px; selection-background-color: @hover@; selection-color: @text@; }
+QCheckBox { spacing: 10px; }
+@toggle@
+QSlider::groove:horizontal { height: 4px; background: @strong@; border-radius: 2px; }
+QSlider::sub-page:horizontal { background: @accent@; border-radius: 2px; }
+QSlider::handle:horizontal { width: 12px; height: 12px; margin: -8px 0; background: @accent@; border: 4px solid @thumb@; border-radius: 10px; }
+QProgressBar { background: @border@; border: none; border-radius: 3px; height: 6px; }
+QProgressBar::chunk { background: @accent@; border-radius: 3px; }
+QListView { background: transparent; border: none; outline: 0; }
+QListWidget { background: @panel@; border: 1px solid @border@; border-radius: 8px; padding: 4px; }
+QListWidget::item { border-radius: 4px; }
+QListWidget::item:hover { background: @hover@; }
+QListWidget::item:selected { background: @hover@; color: @text@; }
+QScrollBar:vertical { width: 12px; background: transparent; }
+QScrollBar::handle:vertical { background: @strong@; border-radius: 2px; min-height: 30px; margin: 0 4px; }
+QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+QTabWidget::pane { border: none; border-top: 1px solid @border@; border-radius: 0; background: @bg@; top: -1px; }
+QTabBar::tab { background: transparent; border: none; padding: 7px 14px; margin: 4px 2px 6px 2px; border-radius: 4px; color: @text@; }
+QTabBar::tab:hover { background: @hover@; }
+QTabBar::tab:selected { background: @hover@; font-weight: 600; border-bottom: 3px solid @accent@; }
+QMenu { background: @popup@; border: 1px solid @border@; border-radius: 8px; padding: 4px; }
+QMenu::item { padding: 6px 24px 6px 12px; border-radius: 4px; }
+QMenu::item:selected { background: @hover@; }
+QMenu::separator { height: 1px; background: @border@; margin: 4px 0; }
+QToolTip { background: @popup@; color: @text@; border: 1px solid @border@; border-radius: 4px; padding: 6px 8px; }
+QMessageBox { background: @bg@; }
+)";
+
+// GNOME (libadwaita): flache Knöpfe Radius 6, Überschriften fett, Listen und Karten Radius 12, Seitenleiste grau
+static const char* kAdwaitaSheet = R"(
+* { font-family: 'Adwaita Sans','Cantarell','Inter','Noto Sans','Ubuntu',sans-serif; font-size: 15px; color: @text@; }
+QWidget#root, QDialog, QMainWindow { background: @bg@; }
+QLabel { background: transparent; }
+QLabel#muted { color: @muted@; }
+QLabel#h1 { font-size: 28px; font-weight: 800; }
+QLabel#h2 { font-size: 20px; font-weight: 800; }
+QLabel#big { font-size: 28px; font-weight: 800; color: @accent@; }
+QLabel#pill { background: @panel2@; border: none; border-radius: 6px; padding: 4px 12px; }
+QFrame#card { background: @panel@; border: 1px solid @border@; border-radius: 12px; }
+QFrame#side { background: @side@; border: none; border-right: 1px solid @border@; }
+QPushButton { background: @panel2@; border: none; border-radius: 6px; padding: 7px 16px; font-weight: 700; }
+QPushButton:hover { background: @hover@; }
+QPushButton:pressed { background: @sel@; }
+QPushButton:disabled { color: @muted@; }
+QPushButton#primary { background: @accent@; color: @acctext@; }
+QPushButton#primary:hover { background: @accent2@; }
+QPushButton#flat { background: transparent; border: none; color: @text@; padding: 6px 8px; border-radius: 6px; }
+QPushButton#flat:hover { background: @hover@; }
+QPushButton#hotkey { font-size: 20px; font-weight: 800; padding: 12px; border-radius: 12px; border: none; background: @panel2@; }
+QPushButton#hotkey:hover { background: @hover@; }
+QPushButton#hotkey[recording="true"] { color: @accent@; background: @sel@; }
+QPushButton#swatch { border-radius: 15px; min-width: 30px; max-width: 30px; min-height: 30px; max-height: 30px; padding: 0; border: 2px solid transparent; }
+QPushButton#swatch:checked { border: 3px solid @text@; }
+QPushButton#seg { border-radius: 6px; padding: 7px 14px; margin-right: 6px; }
+QPushButton#seg:checked { background: @sel@; }
+QPushButton#dashed { background: transparent; border: 2px dashed @border@; border-radius: 12px; padding: 11px; color: @muted@; }
+QPushButton#dashed:hover { background: @hover@; color: @text@; }
+QComboBox, QLineEdit, QKeySequenceEdit { background: @panel2@; border: 2px solid transparent; border-radius: 6px; padding: 5px 9px; min-height: 20px; }
+QComboBox:hover, QLineEdit:hover { background: @hover@; }
+QComboBox:focus, QLineEdit:focus { border: 2px solid @accent@; }
+QComboBox::drop-down { border: none; width: 26px; }
+QComboBox QAbstractItemView { background: @popup@; border: 1px solid @border@; outline: 0; padding: 6px; selection-background-color: @hover@; selection-color: @text@; }
+QCheckBox { spacing: 10px; }
+@toggle@
+QSlider::groove:horizontal { height: 6px; background: @border@; border-radius: 3px; }
+QSlider::sub-page:horizontal { background: @accent@; border-radius: 3px; }
+QSlider::handle:horizontal { width: 18px; height: 18px; margin: -6px 0; background: #ffffff; border: 1px solid @strong@; border-radius: 9px; }
+QProgressBar { background: @panel2@; border: none; border-radius: 4px; height: 8px; }
+QProgressBar::chunk { background: @accent@; border-radius: 4px; }
+QListView { background: transparent; border: none; outline: 0; }
+QListWidget { background: @panel@; border: 1px solid @border@; border-radius: 12px; padding: 0; }
+QListWidget::item { border-radius: 0; border-bottom: 1px solid @border@; }
+QListWidget::item:hover { background: @hover@; }
+QListWidget::item:selected { background: @sel@; color: @text@; }
+QScrollBar:vertical { width: 10px; background: transparent; }
+QScrollBar::handle:vertical { background: @strong@; border-radius: 3px; min-height: 30px; margin: 0 2px; }
+QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+QTabWidget::pane { border: none; border-top: 1px solid @border@; border-radius: 0; background: @bg@; top: -1px; }
+QTabBar::tab { background: transparent; border: none; padding: 7px 16px; margin: 6px 3px; border-radius: 6px; color: @text@; font-weight: 700; }
+QTabBar::tab:hover { background: @hover@; }
+QTabBar::tab:selected { background: @sel@; }
+QMenu { background: @popup@; border: 1px solid @border@; border-radius: 12px; padding: 6px; }
+QMenu::item { padding: 7px 24px 7px 12px; border-radius: 6px; }
+QMenu::item:selected { background: @hover@; }
+QMenu::separator { height: 1px; background: @border@; margin: 6px 0; }
+QToolTip { background: @popup@; color: @text@; border: none; border-radius: 6px; padding: 6px 10px; }
+QMessageBox { background: @bg@; }
+)";
+
+// Sysline-Teile im Stil Windows 11 bzw. GNOME (Navigation, Kacheln, Hinweise)
+static const char* kSyslineFluent = R"(
+QPushButton#nav { border-radius: 4px; color: @text@; font-weight: 400; padding: 8px 12px; }
+QPushButton#nav:hover { background: @hover@; }
+QPushButton#nav:checked { background: @hover@; color: @text@; border-left: 3px solid @accent@; }
+QLabel#value { font-family: 'Segoe UI Variable Display','Segoe UI',sans-serif; font-weight: 600; }
+QLabel#key { border-radius: 4px; }
+QFrame#warn, QFrame#note { border-radius: 8px; }
+QPlainTextEdit, QSpinBox { border-radius: 4px; border-bottom: 1px solid @strong@; }
+)";
+static const char* kSyslineAdwaita = R"(
+QPushButton#nav { border-radius: 6px; color: @text@; font-weight: 400; }
+QPushButton#nav:hover { background: @hover@; }
+QPushButton#nav:checked { background: @sel@; color: @text@; font-weight: 700; border-left: none; }
+QLabel#value { font-weight: 800; }
+QLabel#key { border-radius: 6px; }
+QFrame#warn, QFrame#note { border-radius: 12px; }
+QPlainTextEdit, QSpinBox { border: none; border-radius: 6px; }
+)";
+
 // Sysline: Seitenleiste, Kacheln, Hinweise (gilt für alle Stile)
 static const char* kSyslineSheet = R"(
 QWidget#mainroot { background: @bg@; }
@@ -344,14 +624,17 @@ QScrollArea > QWidget > QWidget { background: transparent; }
 )";
 
 QString styleSheet(const Palette& p) {
-    QString s = QString::fromUtf8(g_minimal && !g_acryl ? kMinimalSheet : kStandardSheet);
+    QString s = QString::fromUtf8(g_skin == Skin::Fluent ? kFluentSheet : g_skin == Skin::Adwaita ? kAdwaitaSheet : g_minimal && !g_acryl ? kMinimalSheet : kStandardSheet);
     s += QString::fromUtf8(kSyslineSheet);
+    if (g_skin == Skin::Fluent) s += QString::fromUtf8(kSyslineFluent);
+    if (g_skin == Skin::Adwaita) s += QString::fromUtf8(kSyslineAdwaita);
+    if (g_skin != Skin::Classic) s = skinExtras(s, p);
     {
         QColor w = p.accent;
         w.setAlpha(p.bg.lightness() < 128 ? 38 : 26);
         s.replace("@warnbg@", QString("rgba(%1,%2,%3,%4)").arg(w.red()).arg(w.green()).arg(w.blue()).arg(w.alphaF(), 0, 'f', 2));
     }
-    if (g_acryl) {
+    if (g_acryl && g_skin == Skin::Classic) {
         const bool dark = p.bg.lightness() < 128;
         s += QString::fromUtf8(kAcrylSheet);
         s.replace("@smoke@", smokeFile(p.accent, dark));

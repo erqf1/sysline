@@ -17,6 +17,7 @@ Website: https://mert.win/sys/ · Changelog: https://mert.win/sys/changelog.html
 | Ping (einstellbar, Standard mert.win) | ✓ | ✓ | ✓ |
 | Tasten umbelegen, Makros | ✓ (WH_KEYBOARD_LL + SendInput) | – | – |
 | Profile pro Programm (automatischer Wechsel) | ✓ | ✓ X11 | ✓ |
+| Aussehen wie das System (Stil Automatisch): Windows 11 bzw. GNOME, jederzeit zurück zu **Klassisch (altes Design)** | ✓ Qt-Stil windows11 | ✓ Fusion + Adwaita-Farben | Klassisch |
 
 Makros sind ab Werk **aus**: Viele Online-Spiele verbieten sie, Anti-Cheat-Programme können sie erkennen.
 

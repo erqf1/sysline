@@ -1,5 +1,7 @@
 #include "mainwindow.h"
 
+#include <QComboBox>
+#include <algorithm>
 #include <QApplication>
 #include <QCloseEvent>
 #include <QColorDialog>
@@ -930,11 +932,17 @@ QWidget* MainWindow::settingsPage() {
         app_->changed();
         QTimer::singleShot(0, this, &MainWindow::rebuild);
     });
-    QButtonGroup* stg = nullptr;
-    form->addRow(L("Style"), mkSegmented({L("Standard"), L("Minimal"), L("Acrylic")}, c.acryl ? 2 : c.minimal ? 1 : 0, &stg));
-    connect(stg, &QButtonGroup::idClicked, this, [this](int id) {
-        app_->config().minimal = id == 1;
-        app_->config().acryl = id == 2;
+    // Stil: wie das System (Windows 11 / GNOME) oder das bisherige Aussehen - Klassisch, Minimal oder Acryl; wirkt sofort
+    auto* style = new QComboBox;
+    style->setObjectName("lookStyle");
+    style->addItems({L("Automatic (fits the system)"), "Windows 11", "GNOME", L("Classic (old design)"), L("Minimal"), L("Acrylic")});
+    style->setCurrentIndex(c.look == "fluent" ? 1 : c.look == "adwaita" ? 2 : c.look == "classic" ? (c.acryl ? 5 : c.minimal ? 4 : 3) : 0);
+    form->addRow(L("Style"), style);
+    connect(style, &QComboBox::currentIndexChanged, this, [this](int id) {
+        const char* looks[] = {"auto", "fluent", "adwaita", "classic", "classic", "classic"};
+        app_->config().look = looks[std::clamp(id, 0, 5)];
+        app_->config().minimal = id == 4;
+        app_->config().acryl = id == 5;
         app_->changed();
         QTimer::singleShot(0, this, &MainWindow::rebuild);
     });

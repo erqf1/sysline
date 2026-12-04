@@ -154,6 +154,8 @@
 {"Standard", "Standard"},
 {"Minimal", "Minimal"},
 {"Acrylic", "Acryl"},
+{"Automatic (fits the system)", "Automatisch (passend zum System)"},
+{"Classic (old design)", "Klassisch (altes Design)"},
 {"Game overlay, key remapping and macros in one program. Part of the W Software “Line” series. Free and open source (Apache 2.0).", "Spiel-Overlay, Tasten umbelegen und Makros in einem Programm. Teil der „Line“-Reihe von W Software. Kostenlos und Open Source (Apache 2.0)."},
 {"Website", "Website"},
 {"What's new", "Was ist neu"},
