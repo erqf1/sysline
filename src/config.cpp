@@ -112,6 +112,9 @@ Config Config::load(QSettings& s) {
     if (!QColor(c.accent).isValid()) c.accent = "#d61f45";
     c.minimal = s.value("look/minimal", false).toBool();
     c.acryl = s.value("look/acryl", false).toBool();
+    // 1.1: wer das alte Standard-Aussehen hatte, bekommt einmalig "Automatisch"; Minimal und Acryl bleiben
+    c.look = s.contains("look/style") ? s.value("look/style").toString() : (c.minimal || c.acryl ? "classic" : "auto");
+    if (c.look != "auto" && c.look != "fluent" && c.look != "adwaita" && c.look != "classic") c.look = "auto";
 
     OverlayOptions& o = c.overlay;
     s.beginGroup("overlay");
@@ -146,6 +149,7 @@ void Config::save(QSettings& s) const {
     s.setValue("look/accent", accent);
     s.setValue("look/minimal", minimal);
     s.setValue("look/acryl", acryl);
+    s.setValue("look/style", look);
     s.beginGroup("overlay");
     s.setValue("visible", overlay.visible);
     s.setValue("hotkey", overlay.hotkey);

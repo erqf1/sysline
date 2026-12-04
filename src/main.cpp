@@ -4,6 +4,8 @@
 #include <shobjidl.h>
 #endif
 #include <QApplication>
+#include <QStyle>
+#include <QComboBox>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -147,6 +149,22 @@ static int siteShots(const QString& dir) {
         o.corner = Corner::TopRight;
         o.scale = 130;
         overlayScene(demoMetrics(), o, QColor(c.accent), QSize(1280, 720)).save(QString("%1/game-line-%2.png").arg(dir, lang));
+        // Stil wie das System: Windows 11 (sieht nur unter Windows echt aus) und GNOME
+        for (const char* l : {"fluent", "adwaita"}) {
+            app.config().look = l;
+            app.changed();
+            win.rebuild();
+            win.fillDemoHistory();
+            for (int pg : {int(PageOverview), int(PageSettings)}) {
+                win.showPage(pg);
+                for (int k = 0; k < 5; ++k) QApplication::processEvents();
+                win.grab().save(QString("%1/%2-%3-%4.png").arg(dir, qstrcmp(l, "fluent") ? "gnome" : "windows11", pg == PageOverview ? "overview" : "settings", lang));
+            }
+        }
+        app.config().look = "classic";
+        app.changed();
+        win.rebuild();
+        win.fillDemoHistory();
         // Hell
         app.config().dark = false;
         app.changed();
@@ -510,6 +528,65 @@ static void testWidgets() {
     check(single.combo().key == K('Q') && single.combo().mods.isEmpty(), "ui: single key field ignores modifiers");
 }
 
+// ---------------------------------------------------------------- Stil wie das System (1.1)
+static void testLook(const QString& dir) {
+    const QString orig = originalStyleName();
+#if defined(Q_OS_WIN)
+    const Skin want = Skin::Fluent;
+#elif defined(Q_OS_LINUX)
+    const Skin want = Skin::Adwaita;
+#else
+    const Skin want = Skin::Classic;
+#endif
+    check(skinFor("auto") == want, "look: automatic = Windows 11 on Windows, GNOME on Linux");
+    {
+        QSettings s(dir + "/look-test.ini", QSettings::IniFormat);
+        s.clear();
+        s.setValue("look/minimal", false);
+        s.setValue("look/acryl", false);
+        s.sync();
+    }
+    Config c = demoConfig("en");
+    c.look = "classic";
+    App app(c, true);
+    app.applyLook();
+    const QString classicSheet = qApp->styleSheet();
+    check(currentStyleName() == orig && !classicSheet.contains("Segoe UI Variable") && !classicSheet.contains("Adwaita"), "look: classic = old Qt style and stylesheet", currentStyleName() + " / " + orig);
+    app.config().look = "fluent";
+    app.config().dark = false;
+    app.applyLook();
+    const QString fs = currentStyleName();
+#if defined(Q_OS_WIN)
+    check(fs == "windows11" || fs == "windowsvista", "look: Windows 11 uses the Qt style windows11", fs);
+#else
+    check(fs == "fusion", "look: Windows 11 outside Windows uses Fusion", fs);
+#endif
+    check(qApp->styleSheet().contains("Segoe UI Variable") && qApp->styleSheet().contains("border-radius: 4px") && makePalette(c.accent, false).accent != QColor(c.accent), "look: Windows 11 font, radius 4, readable accent");
+    app.config().look = "adwaita";
+    app.config().dark = true;
+    app.applyLook();
+    check(currentStyleName() == "fusion" && qApp->palette().color(QPalette::Window) == QColor("#222226") && qApp->styleSheet().contains("border-radius: 12px"), "look: GNOME = Fusion with Adwaita colours, cards radius 12");
+    // zurück zum alten Design über die Einstellung "Stil"
+    app.setMetricsForTest(demoMetrics());
+    MainWindow win(&app);
+    win.resize(1080, 720);
+    win.setAttribute(Qt::WA_DontShowOnScreen);
+    win.show();
+    win.showPage(PageSettings);
+    for (int k = 0; k < 5; ++k) QApplication::processEvents();
+    win.grab().save(dir + "/look-gnome.png");
+    auto* box = win.findChild<QComboBox*>("lookStyle");
+    check(box && box->count() == 6, "look: style setting with Automatic, Windows 11, GNOME, Classic, Minimal, Acrylic");
+    if (box) {
+        box->setCurrentIndex(3);
+        for (int k = 0; k < 10; ++k) QApplication::processEvents();
+        check(app.config().look == "classic" && !app.config().minimal && !app.config().acryl && currentStyleName() == orig && qApp->styleSheet() == classicSheet,
+              "look: back to the old design (classic) instantly");
+    }
+    app.config().look = "auto";
+    app.applyLook();
+}
+
 static int selfTest(const QString& dir) {
     QDir().mkpath(dir);
     g_log.setFileName(dir + "/selftest.txt");
@@ -525,6 +602,7 @@ static int selfTest(const QString& dir) {
     testConfig(dir);
     testHelpers();
     testWidgets();
+    testLook(dir);
 
     // Echte Werte dieses Rechners einmal lesen (nur protokolliert - in der CI gibt es keine Grafikkarte)
     {

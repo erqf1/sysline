@@ -85,9 +85,12 @@ App::~App() {
 }
 
 void App::applyLook() {
+    setSkin(skinFor(cfg_.look));
     setMinimalLook(cfg_.minimal);
     setAcrylLook(cfg_.acryl);
-    qApp->setStyleSheet(styleSheet(makePalette(cfg_.accent, cfg_.dark)));
+    const Palette p = makePalette(cfg_.accent, cfg_.dark);
+    applyAppStyle(p);
+    qApp->setStyleSheet(styleSheet(p));
 }
 
 void App::changed() {

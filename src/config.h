@@ -34,6 +34,7 @@ struct Config {
     // Aussehen (wie in den anderen Line-Programmen)
     bool dark = true;
     QString accent = "#d61f45";    // Karmin
+    QString look = "auto";  // Stil: auto (passend zum System), fluent (Windows 11), adwaita (GNOME), classic (bisheriges Aussehen)
     bool minimal = false;
     bool acryl = false;
     // Overlay und Messwerte
