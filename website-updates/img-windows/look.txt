@@ -1,0 +1,7 @@
+PASS  look: automatic = Windows 11 on Windows, GNOME on Linux
+PASS  look: classic = old Qt style and stylesheet  (windows11 / windows11)
+PASS  look: Windows 11 uses the Qt style windows11  (windows11)
+PASS  look: Windows 11 font Segoe UI Variable, radius 4
+PASS  look: GNOME = Fusion with Adwaita colours, cards radius 12
+PASS  look: style setting with Automatic, Windows 11, GNOME, Classic, Minimal, Acrylic
+PASS  look: back to the old design (classic) instantly
