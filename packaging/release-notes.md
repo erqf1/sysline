@@ -1,5 +1,4 @@
-Sysline 1.0.1
+**Sysline 1.1.1**
 
-- Desktop-Symbol bleibt an seinem Platz: Updates legen es nicht mehr neu an und verschieben es nicht. Wer es gelöscht hat, bekommt es nicht zurück. Angeboten wird es nur bei der ersten Installation.
+- **Updates ohne Fenster:** Ab jetzt installieren sich Updates still im Hintergrund – kein Installationsfenster mehr, Sysline startet danach von selbst wieder.
 
-Alle Details: https://mert.win/sys/changelog.html
