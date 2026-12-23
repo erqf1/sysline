@@ -1,4 +1,3 @@
-**Sysline 1.1.1**
+**Sysline 1.2.0**
 
-- **Updates ohne Fenster:** Ab jetzt installieren sich Updates still im Hintergrund – kein Installationsfenster mehr, Sysline startet danach von selbst wieder.
-
+- **Updates automatisch installieren:** Neuer Schalter in den Einstellungen. Sysline installiert neue Versionen dann ohne Nachfrage, wenn es niemanden stört: beim Beenden, gleich nach dem Start oder (Windows) wenn der PC unbenutzt ist.

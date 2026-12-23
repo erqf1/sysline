@@ -1,5 +1,6 @@
 #include "app.h"
 
+#include <QElapsedTimer>
 #include <QApplication>
 #include <QFileInfo>
 #include <QLocalServer>
@@ -9,6 +10,7 @@
 #include "i18n.h"
 #include "look.h"
 #include "mainwindow.h"
+#include "platform.h"
 #include "updater.h"
 
 static std::mutex g_recMu;
@@ -59,6 +61,11 @@ App::App(const Config& c, bool quiet, QObject* parent) : QObject(parent), cfg_(c
                                 L("You're using the latest version."), L("Cancel")};
         };
         uo.quit = [this] { quit(); };
+        // Automatische Updates: Sysline läuft im Tray weiter. Neu starten nur gleich nach dem Start oder wenn der PC
+        // gerade unbenutzt ist - nie mitten im Spiel (Tasten und Overlay wären kurz weg).
+        QElapsedTimer up;
+        up.start();
+        uo.mayRestartNow = [this, up] { return !(win_ && win_->isVisible()) && (up.elapsed() < 120000 || userIdleSeconds() >= 600); };
         updater_ = new Updater(uo, this);
         updater_->startAutoCheck(20000);
     }

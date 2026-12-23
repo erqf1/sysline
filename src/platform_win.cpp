@@ -267,3 +267,8 @@ void KeyHook::setRecording(bool on) {
     if (!d) d = new Impl;
     d->recording = on;
 }
+
+int userIdleSeconds() {
+    LASTINPUTINFO li = {sizeof(li), 0};
+    return GetLastInputInfo(&li) ? int((GetTickCount() - li.dwTime) / 1000) : -1;
+}

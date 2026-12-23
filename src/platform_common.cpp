@@ -119,3 +119,7 @@ void MacroPlayer::stopAll() {
 }
 
 int MacroPlayer::running() const { return d->active.load(); }
+
+#ifndef Q_OS_WIN
+int userIdleSeconds() { return -1; }
+#endif
