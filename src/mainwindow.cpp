@@ -25,6 +25,7 @@
 #include "overlay.h"
 #include "platform.h"
 #include "widgets.h"
+#include "updater.h"
 
 static QString itemName(Item i) {
     switch (i) {
@@ -965,6 +966,19 @@ QWidget* MainWindow::settingsPage() {
     row->addWidget(log);
     row->addStretch();
     av->addLayout(row);
+    auto* updAuto = mkToggle(L("Install updates automatically"), Updater::automatic());
+    updAuto->setObjectName("autoUpdate");
+    updAuto->setEnabled(Updater::canAutomatic());
+    connect(updAuto, &QCheckBox::toggled, this, [](bool on) { Updater::setAutomatic(on); });
+    av->addWidget(updAuto);
+    av->addWidget(mkLabel(Updater::canAutomatic() ? L(
+#ifdef Q_OS_WIN
+                                                         "Without asking: when you quit, right after starting or while nobody is using the PC."
+#else
+                                                         "Without asking: when you quit or right after starting."
+#endif
+                                                         )
+                                                  : L("Not possible here: installing needs a password or administrator rights."), "tiny"));
     v->addWidget(about);
     v->addWidget(mkLabel(L("Closing the window keeps Sysline running in the tray, so the overlay and your keys stay active. Quit from the tray menu."), "tiny"));
     v->addStretch();

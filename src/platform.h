@@ -1,4 +1,7 @@
 #pragma once
+
+// Seit wann hat niemand Maus oder Tastatur benutzt? (für automatische Updates; -1 = unbekannt)
+int userIdleSeconds();
 #include <QKeyCombination>
 #include <QList>
 #include <QObject>
